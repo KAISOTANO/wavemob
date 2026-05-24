@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="description" content="Interactive Wave Interference Simulation - 波动干涉物理模拟器">
+    <meta name="author" content="Physics Lab">
+    <meta name="theme-color" content="#3b82f6">
+    <title>波动干涉模拟器 | Wave Interference</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌊</text></svg>">
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/jsm/"
+        }
+    }
+    </script>
+    <style>
+        :root {
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --text: #0f172a;
+            --text2: #475569;
+            --border: #e2e8f0;
+            --accent: #3b82f6;
+            --accent2: #2563eb;
+            --w1: #ef4444;
+            --w2: #3b82f6;
+            --w3: #a855f7;
+            --w4: #22c55e;
+            --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04);
+            --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.08), 0 4px 6px -2px rgba(0,0,0,0.04);
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html, body {
+            height: 100%;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            overflow: hidden;
+        }
+        .app {
+            display: flex;
+            height: 100vh;
+            width: 100vw;
+        }
+        .sidebar {
+            width: 340px;
+            min-width: 300px;
+            background: var(--card);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            overflow-x: hidden;
+            box-shadow: var(--shadow-lg);
+            z-index: 10;
+        }
+        .sidebar::-webkit-scrollbar { width: 6px; }
+        .sidebar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        .header {
+            padding: 20px 24px 12px;
+            border-bottom: 1px solid var(--border);
+        }
+        .header h1 {
+            font-size: 20px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            color: var(--text);
+        }
+        .header p {
+            font-size: 12px;
+            color: var(--text2);
+            margin-top: 4px;
+        }
+        .status-bar {
+            margin: 12px 24px;
+            padding: 10px 14px;
+            background: #f1f5f9;
+            border-radius: 8px;
+            font-size: 12px;
+            color: var(--text2);
+            font-family: "SF Mono", Monaco, monospace;
+            line-height: 1.6;
+        }
+        .status-bar .tag {
+            display: inline-block;
+            padding: 1px 6px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            margin-right: 4px;
+        }
+        .tag-con { background: #dcfce7; color: #166534; }
+        .tag-des { background: #fee2e2; color: #991b1b; }
+        .tag-par { background: #fef3c7; color: #92400e; }
+        .section {
+            padding: 16px 24px;
+            border-bottom: 1px solid var(--border);
+        }
+        .section-title {
+            font-size: 13px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text2);
+            margin-bottom: 12px;
+        }
+        .btn-group {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        button {
+            flex: 1;
+            padding: 10px 0;
+            border: none;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s;
+            font-family: inherit;
+        }
+        button:active { transform: scale(0.98); }
+        .btn-primary {
+            background: var(--accent);
+            color: white;
+        }
+        .btn-primary:hover { background: var(--accent2); }
+        .btn-toggle {
+            background: #e0e7ff;
+            color: #3730a3;
+        }
+        .btn-toggle:hover { background: #c7d2fe; }
+        .btn-toggle.active {
+            background: #3730a3;
+            color: white;
+        }
+        .slider-row {
+            margin-bottom: 14px;
+        }
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            font-weight: 600;
+            margin-bottom: 6px;
+            color: var(--text);
+        }
+        .slider-label span:first-child { display: flex; align-items: center; gap: 6px; }
+        .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+        input[type="range"] {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: var(--border);
+            outline: none;
+            -webkit-appearance: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--card);
+            border: 2px solid var(--accent);
+            cursor: pointer;
+            box-shadow: var(--shadow);
+        }
+        .wave-group {
+            margin-bottom: 16px;
+            padding: 12px;
+            border-radius: 8px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+        }
+        .wave-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+        .wave-name {
+            font-size: 13px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 40px;
+            height: 22px;
+        }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .switch-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: var(--border);
+            border-radius: 22px;
+            transition: 0.2s;
+        }
+        .switch-slider:before {
+            position: absolute;
+            content: "";
+            height: 16px;
+            width: 16px;
+            left: 3px;
+            bottom: 3px;
+            background: white;
+            border-radius: 50%;
+            transition: 0.2s;
+            box-shadow: var(--shadow);
+        }
+        .switch input:checked + .switch-slider { background: var(--accent); }
+        .switch input:checked + .switch-slider:before { transform: translateX(18px); }
+        .formula-box {
+            background: #f1f5f9;
+            border-radius: 8px;
+            padding: 12px;
+            font-size: 12px;
+            line-height: 1.8;
+            color: var(--text2);
+            font-family: "SF Mono", Monaco, monospace;
+        }
+        .formula-box .f-title {
+            font-weight: 700;
+            color: var(--accent);
+            margin-bottom: 4px;
+            display: block;
+        }
+        .main {
+            flex: 1;
+            position: relative;
+            background: var(--bg);
+            overflow: hidden;
+        }
+        .view-container {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+        }
+        #canvas2d {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        .view-label {
+            position: absolute;
+            top: 16px;
+            left: 16px;
+            background: rgba(255,255,255,0.9);
+            backdrop-filter: blur(8px);
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text2);
+            box-shadow: var(--shadow);
+            pointer-events: none;
+            z-index: 5;
+        }
+        .hint-3d {
+            position: absolute;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255,255,255,0.9);
+            backdrop-filter: blur(8px);
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 11px;
+            color: var(--text2);
+            box-shadow: var(--shadow);
+            pointer-events: none;
+            z-index: 5;
+        }
+        @media (max-width: 900px) {
+            .app { flex-direction: column; }
+            .sidebar {
+                width: 100%;
+                height: 45vh;
+                min-width: auto;
+                border-right: none;
+                border-bottom: 1px solid var(--border);
+                order: 2;
+            }
+            .main { height: 55vh; order: 1; }
+            .header { padding: 14px 16px 8px; }
+            .section { padding: 12px 16px; }
+            .status-bar { margin: 8px 16px; }
+        }
+    </style>
+</head>
+<body>
+<div class="app">
+    <aside class="sidebar">
+        <div class="header">
+            <h1>波动干涉模拟器</h1>
+            <p>Wave Interference Simulation</p>
+        </div>
+        <div class="status-bar" id="statusBar">
+            Active: 2 waves | t=0.00s | 2D | Δφ=0.00rad | <span class="tag tag-con">CONSTRUCTIVE</span>
+        </div>
+
+        <div class="section">
+            <div class="section-title">视图控制</div>
+            <div class="btn-group">
+                <button class="btn-toggle active" id="btn2d" onclick="window.setView('2d')">2D 平面</button>
+                <button class="btn-toggle" id="btn3d" onclick="window.setView('3d')">3D 立体</button>
+            </div>
+            <button class="btn-primary" id="btnPlay" onclick="window.togglePlay()">⏸ 暂停动画</button>
+        </div>
+
+        <div class="section">
+            <div class="section-title">全局参数</div>
+            <div class="slider-row">
+                <div class="slider-label"><span>动画速度</span><span id="valSpeed">0.5</span></div>
+                <input type="range" id="speed" min="0" max="2" step="0.05" value="0.5" oninput="window.updateGlobal()">
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="section-title">波源开关</div>
+            <div class="wave-group" style="border-color: var(--w1);">
+                <div class="wave-header">
+                    <div class="wave-name"><span class="dot" style="background:var(--w1);"></span>波 1 →</div>
+                    <label class="switch"><input type="checkbox" id="ck0" checked onchange="window.toggleWave(0)"><span class="switch-slider"></span></label>
+                </div>
+            </div>
+            <div class="wave-group" style="border-color: var(--w2);">
+                <div class="wave-header">
+                    <div class="wave-name"><span class="dot" style="background:var(--w2);"></span>波 2 ←</div>
+                    <label class="switch"><input type="checkbox" id="ck1" checked onchange="window.toggleWave(1)"><span class="switch-slider"></span></label>
+                </div>
+            </div>
+            <div class="wave-group" style="border-color: var(--w3);">
+                <div class="wave-header">
+                    <div class="wave-name"><span class="dot" style="background:var(--w3);"></span>波 3 ↑</div>
+                    <label class="switch"><input type="checkbox" id="ck2" onchange="window.toggleWave(2)"><span class="switch-slider"></span></label>
+                </div>
+            </div>
+            <div class="wave-group" style="border-color: var(--w4);">
+                <div class="wave-header">
+                    <div class="wave-name"><span class="dot" style="background:var(--w4);"></span>波 4 ↓</div>
+                    <label class="switch"><input type="checkbox" id="ck3" onchange="window.toggleWave(3)"><span class="switch-slider"></span></label>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="section-title">参数调节</div>
+            <div id="slidersContainer"></div>
+        </div>
+
+        <div class="section">
+            <div class="section-title">核心公式</div>
+            <div class="formula-box">
+                <span class="f-title">平面波</span>
+                y = A·cos[ω(t ∓ x/u) + φ₀]<br><br>
+                <span class="f-title">驻波</span>
+                y = 2A·cos(2πx/λ)·cos(ωt)<br><br>
+                <span class="f-title">干涉强度</span>
+                I = I₁ + I₂ + 2√(I₁I₂)·cos(Δφ)<br><br>
+                <span class="f-title">波速关系</span>
+                u = λf,  k = 2π/λ<br><br>
+                <span class="f-title">相位差</span>
+                Δφ = (φ₂−φ₁) − 2π(r₂−r₁)/λ<br><br>
+                <span style="color:var(--w4);">▸ 相长干涉: Δφ = 2kπ</span><br>
+                <span style="color:var(--w1);">▸ 相消干涉: Δφ = (2k+1)π</span>
+            </div>
+        </div>
+    </aside>
+
+    <main class="main">
+        <div class="view-container" id="view2d">
+            <canvas id="canvas2d"></canvas>
+            <div class="view-label">2D 干涉图样</div>
+        </div>
+        <div class="view-container" id="view3d" style="display:none;">
+            <div id="canvas3d" style="width:100%;height:100%;"></div>
+            <div class="view-label">3D 波动曲面</div>
+            <div class="hint-3d">🖱 拖拽旋转 &nbsp;|&nbsp; 滚轮缩放 &nbsp;|&nbsp; 触摸操作</div>
+        </div>
+    </main>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ==================== 物理引擎 ====================
+const waves = [
+    {A:1.0, f:2.0, lam:2.0, phi:0.0, u:2.0, dir:1, x0:-3.0, y0:0.0, active:true, color:'#ef4444'},
+    {A:1.0, f:2.0, lam:2.0, phi:0.0, u:2.0, dir:-1, x0:3.0, y0:0.0, active:true, color:'#3b82f6'},
+    {A:0.5, f:3.0, lam:1.5, phi:Math.PI/4, u:2.0, dir:1, x0:0.0, y0:3.0, active:false, color:'#a855f7'},
+    {A:0.5, f:3.0, lam:1.5, phi:-Math.PI/4, u:2.0, dir:-1, x0:0.0, y0:-3.0, active:false, color:'#22c55e'}
+];
+
+let time = 0, isRunning = true, viewMode = '2d', speed = 0.5;
+const NX = 200, NY = 150;
+const xMin = -10, xMax = 10, yMin = -6, yMax = 6;
+const dx = (xMax - xMin) / (NX - 1);
+const dy = (yMax - yMin) / (NY - 1);
+
+function computeWave(X, Y, t, w) {
+    const omega = 2 * Math.PI * w.f;
+    const k = 2 * Math.PI / w.lam;
+    const r = Math.sqrt((X - w.x0)**2 + (Y - w.y0)**2);
+    const phase = omega * t + (w.dir === 1 ? -k * r : k * r) + w.phi;
+    const amp = w.A / (1 + 0.1 * r);
+    return amp * Math.cos(phase);
+}
+
+function computeTotal(t) {
+    const Z = new Float32Array(NX * NY);
+    for (let iy = 0; iy < NY; iy++) {
+        const y = yMin + iy * dy;
+        for (let ix = 0; ix < NX; ix++) {
+            const x = xMin + ix * dx;
+            let sum = 0;
+            for (const w of waves) {
+                if (w.active) sum += computeWave(x, y, t, w);
+            }
+            Z[iy * NX + ix] = sum;
+        }
+    }
+    return Z;
+}
+
+// ==================== 色图 ====================
+const cmap = new Uint8ClampedArray(256 * 4);
+function initColormap() {
+    for (let i = 0; i < 256; i++) {
+        const t = i / 255;
+        let r, g, b;
+        if (t < 0.5) {
+            const s = t * 2;
+            r = Math.round(5 + (247 - 5) * s);
+            g = Math.round(48 + (247 - 48) * s);
+            b = Math.round(97 + (247 - 97) * s);
+        } else {
+            const s = (t - 0.5) * 2;
+            r = Math.round(247 + (103 - 247) * s);
+            g = Math.round(247 + (0 - 247) * s);
+            b = Math.round(247 + (31 - 247) * s);
+        }
+        cmap[i * 4] = r;
+        cmap[i * 4 + 1] = g;
+        cmap[i * 4 + 2] = b;
+        cmap[i * 4 + 3] = 255;
+    }
+}
+initColormap();
+
+function getColorIndex(v, vmin, vmax) {
+    let t = (v - vmin) / (vmax - vmin);
+    if (t < 0) t = 0; if (t > 1) t = 1;
+    return Math.round(t * 255);
+}
+
+// ==================== 2D Canvas ====================
+const canvas2d = document.getElementById('canvas2d');
+const ctx2d = canvas2d.getContext('2d');
+let imgData = null;
+
+function resizeCanvas() {
+    const rect = canvas2d.parentElement.getBoundingClientRect();
+    canvas2d.width = rect.width;
+    canvas2d.height = rect.height;
+    imgData = ctx2d.createImageData(NX, NY);
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+function draw2D() {
+    const Z = computeTotal(time);
+    let zmin = Infinity, zmax = -Infinity;
+    for (let i = 0; i < Z.length; i++) {
+        if (Z[i] < zmin) zmin = Z[i];
+        if (Z[i] > zmax) zmax = Z[i];
+    }
+    const vmax = Math.max(3, Math.max(Math.abs(zmin), Math.abs(zmax)) * 0.8);
+    const data = imgData.data;
+    for (let iy = 0; iy < NY; iy++) {
+        for (let ix = 0; ix < NX; ix++) {
+            const idx = (iy * NX + ix);
+            const cidx = getColorIndex(Z[idx], -vmax, vmax) * 4;
+            const pidx = idx * 4;
+            data[pidx] = cmap[cidx];
+            data[pidx + 1] = cmap[cidx + 1];
+            data[pidx + 2] = cmap[cidx + 2];
+            data[pidx + 3] = 255;
+        }
+    }
+    ctx2d.clearRect(0, 0, canvas2d.width, canvas2d.height);
+    const scale = Math.min(canvas2d.width / NX, canvas2d.height / NY);
+    const offX = (canvas2d.width - NX * scale) / 2;
+    const offY = (canvas2d.height - NY * scale) / 2;
+    const tmp = document.createElement('canvas');
+    tmp.width = NX; tmp.height = NY;
+    tmp.getContext('2d').putImageData(imgData, 0, 0);
+    ctx2d.drawImage(tmp, 0, 0, NX, NY, offX, offY, NX * scale, NY * scale);
+
+    const sx = (x) => offX + (x - xMin) / (xMax - xMin) * NX * scale;
+    const sy = (y) => offY + (yMax - y) / (yMax - yMin) * NY * scale;
+    for (const w of waves) {
+        if (!w.active) continue;
+        ctx2d.beginPath();
+        ctx2d.arc(sx(w.x0), sy(w.y0), 6, 0, Math.PI * 2);
+        ctx2d.fillStyle = w.color;
+        ctx2d.fill();
+        ctx2d.strokeStyle = 'white';
+        ctx2d.lineWidth = 2;
+        ctx2d.stroke();
+    }
+}
+
+// ==================== 3D Three.js ====================
+let scene, camera, renderer, controls, mesh3d, material3d;
+let geometry3d;
+const NX3 = 80, NY3 = 60;
+const dx3 = (xMax - xMin) / (NX3 - 1);
+const dy3 = (yMax - yMin) / (NY3 - 1);
+let is3DInit = false;
+
+function init3D() {
+    if (is3DInit) return;
+    const container = document.getElementById('canvas3d');
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xf8fafc);
+
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 1000);
+    camera.position.set(0, -14, 10);
+
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(w, h);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.minDistance = 5;
+    controls.maxDistance = 60;
+    controls.target.set(0, 0, 0);
+
+    const grid = new THREE.GridHelper(24, 24, 0x94a3b8, 0xcbd5e1);
+    grid.rotation.x = Math.PI / 2;
+    grid.position.z = -4;
+    scene.add(grid);
+
+    const axes = new THREE.AxesHelper(3);
+    axes.position.z = -3.8;
+    scene.add(axes);
+
+    const light = new THREE.DirectionalLight(0xffffff, 0.8);
+    light.position.set(5, 5, 10);
+    scene.add(light);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+
+    geometry3d = new THREE.PlaneGeometry(20, 12, NX3 - 1, NY3 - 1);
+
+    material3d = new THREE.ShaderMaterial({
+        uniforms: {
+            uVmax: { value: 3.0 }
+        },
+        vertexShader: `
+            varying float vHeight;
+            void main() {
+                vHeight = position.z;
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+        `,
+        fragmentShader: `
+            uniform float uVmax;
+            varying float vHeight;
+            void main() {
+                float t = (vHeight + uVmax) / (2.0 * uVmax);
+                t = clamp(t, 0.0, 1.0);
+                vec3 color;
+                if (t < 0.5) {
+                    float s = t * 2.0;
+                    color = mix(vec3(0.02, 0.19, 0.38), vec3(0.97, 0.97, 0.97), s);
+                } else {
+                    float s = (t - 0.5) * 2.0;
+                    color = mix(vec3(0.97, 0.97, 0.97), vec3(0.40, 0.00, 0.12), s);
+                }
+                gl_FragColor = vec4(color, 0.92);
+            }
+        `,
+        side: THREE.DoubleSide,
+        transparent: true
+    });
+
+    mesh3d = new THREE.Mesh(geometry3d, material3d);
+    scene.add(mesh3d);
+
+    for (let i = 0; i < 4; i++) {
+        const geom = new THREE.SphereGeometry(0.25, 16, 16);
+        const mat = new THREE.MeshBasicMaterial({ color: waves[i].color });
+        const sphere = new THREE.Mesh(geom, mat);
+        sphere.position.set(waves[i].x0, waves[i].y0, 0.1);
+        sphere.name = 'source' + i;
+        scene.add(sphere);
+    }
+
+    window.addEventListener('resize', onWindowResize3D);
+    is3DInit = true;
+}
+
+function onWindowResize3D() {
+    const container = document.getElementById('canvas3d');
+    if (!camera || !renderer) return;
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+}
+
+function update3D() {
+    if (!geometry3d) return;
+    const pos = geometry3d.attributes.position;
+    let zmin = Infinity, zmax = -Infinity;
+
+    for (let i = 0; i < pos.count; i++) {
+        const ix = i % NX3;
+        const iy = Math.floor(i / NX3);
+        const x = xMin + ix * dx3;
+        const y = yMin + iy * dy3;
+        let z = 0;
+        for (const w of waves) {
+            if (w.active) z += computeWave(x, y, time, w);
+        }
+        if (z < zmin) zmin = z;
+        if (z > zmax) zmax = z;
+        pos.setZ(i, z);
+    }
+    pos.needsUpdate = true;
+    geometry3d.computeVertexNormals();
+
+    const vmax = Math.max(3, Math.max(Math.abs(zmin), Math.abs(zmax)) * 0.8);
+    material3d.uniforms.uVmax.value = vmax;
+
+    for (let i = 0; i < 4; i++) {
+        const sphere = scene.getObjectByName('source' + i);
+        if (sphere) {
+            sphere.visible = waves[i].active;
+            sphere.position.set(waves[i].x0, waves[i].y0, 0.1);
+        }
+    }
+}
+
+function render3D() {
+    if (renderer && scene && camera) {
+        controls.update();
+        renderer.render(scene, camera);
+    }
+}
+
+// ==================== UI 控制 ====================
+function createSliders() {
+    const container = document.getElementById('slidersContainer');
+    container.innerHTML = '';
+    for (let i = 0; i < 4; i++) {
+        const w = waves[i];
+        const html = `
+            <div class="wave-group" style="border-color: ${w.color};">
+                <div class="slider-row">
+                    <div class="slider-label"><span style="color:${w.color};">振幅 A${i+1}</span><span id="valA${i}">${w.A.toFixed(2)}</span></div>
+                    <input type="range" id="A${i}" min="${i<2?0.1:0}" max="3" step="0.05" value="${w.A}" oninput="window.updateWave(${i})">
+                </div>
+                <div class="slider-row">
+                    <div class="slider-label"><span style="color:${w.color};">频率 f${i+1}</span><span id="valF${i}">${w.f.toFixed(2)}</span></div>
+                    <input type="range" id="F${i}" min="0.5" max="5" step="0.1" value="${w.f}" oninput="window.updateWave(${i})">
+                </div>
+                <div class="slider-row">
+                    <div class="slider-label"><span style="color:${w.color};">相位 φ${i+1}</span><span id="valP${i}">${w.phi.toFixed(2)}</span></div>
+                    <input type="range" id="P${i}" min="0" max="${(2*Math.PI).toFixed(2)}" step="0.05" value="${w.phi}" oninput="window.updateWave(${i})">
+                </div>
+            </div>
+        `;
+        container.insertAdjacentHTML('beforeend', html);
+    }
+}
+createSliders();
+
+window.updateWave = function(idx) {
+    waves[idx].A = parseFloat(document.getElementById('A'+idx).value);
+    waves[idx].f = parseFloat(document.getElementById('F'+idx).value);
+    waves[idx].phi = parseFloat(document.getElementById('P'+idx).value);
+    document.getElementById('valA'+idx).textContent = waves[idx].A.toFixed(2);
+    document.getElementById('valF'+idx).textContent = waves[idx].f.toFixed(2);
+    document.getElementById('valP'+idx).textContent = waves[idx].phi.toFixed(2);
+    updateStatus();
+};
+
+window.updateGlobal = function() {
+    speed = parseFloat(document.getElementById('speed').value);
+    document.getElementById('valSpeed').textContent = speed.toFixed(2);
+};
+
+window.toggleWave = function(idx) {
+    waves[idx].active = document.getElementById('ck'+idx).checked;
+    updateStatus();
+};
+
+window.setView = function(mode) {
+    viewMode = mode;
+    document.getElementById('view2d').style.display = mode === '2d' ? 'block' : 'none';
+    document.getElementById('view3d').style.display = mode === '3d' ? 'block' : 'none';
+    document.getElementById('btn2d').classList.toggle('active', mode === '2d');
+    document.getElementById('btn3d').classList.toggle('active', mode === '3d');
+    if (mode === '3d') {
+        init3D();
+        onWindowResize3D();
+    } else {
+        resizeCanvas();
+    }
+};
+
+window.togglePlay = function() {
+    isRunning = !isRunning;
+    document.getElementById('btnPlay').textContent = isRunning ? '⏸ 暂停动画' : '▶ 播放动画';
+};
+
+function updateStatus() {
+    const active = waves.filter(w => w.active).length;
+    let status = `Active: ${active} waves | t=${time.toFixed(2)}s | ${viewMode.toUpperCase()} | `;
+    const aw = waves.filter(w => w.active);
+    if (aw.length >= 2) {
+        const dp = Math.abs(aw[1].phi - aw[0].phi);
+        status += `Δφ=${dp.toFixed(2)}rad | `;
+        if (dp < 0.2 || Math.abs(dp - 2*Math.PI) < 0.2) {
+            status += '<span class="tag tag-con">CONSTRUCTIVE</span>';
+        } else if (Math.abs(dp - Math.PI) < 0.2) {
+            status += '<span class="tag tag-des">DESTRUCTIVE</span>';
+        } else {
+            status += '<span class="tag tag-par">PARTIAL</span>';
+        }
+    }
+    document.getElementById('statusBar').innerHTML = status;
+}
+
+// ==================== 动画循环 ====================
+function animate() {
+    requestAnimationFrame(animate);
+    if (isRunning) {
+        time += 0.05 * speed;
+        updateStatus();
+    }
+    if (viewMode === '2d') {
+        draw2D();
+    } else {
+        update3D();
+        render3D();
+    }
+}
+animate();
+
+updateStatus();
+</script>
+</body>
+</html>
